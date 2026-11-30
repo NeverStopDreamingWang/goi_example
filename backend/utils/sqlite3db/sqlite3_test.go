@@ -24,7 +24,7 @@ func (ormCompatibilityModel) ModelSet() *sqlite3.Settings {
 // TestConnectGoiV3ORM 只使用临时 SQLite 文件，不加载项目配置或应用初始化逻辑。
 func TestConnectGoiV3ORM(t *testing.T) {
 	server := goi.NewHTTPServer()
-	oldConfig, oldDB := Config, SQLite3DB
+	oldDB := SQLite3DB
 	oldBaseDir, oldDebug, oldLog := server.Settings.BaseDir, server.Settings.Debug, goi.Log
 	root := t.TempDir()
 	var database *goi.Database
@@ -40,7 +40,7 @@ func TestConnectGoiV3ORM(t *testing.T) {
 				t.Errorf("close temporary logger: %v", err)
 			}
 		}
-		Config, SQLite3DB = oldConfig, oldDB
+		SQLite3DB = oldDB
 		server.Settings.BaseDir, server.Settings.Debug, goi.Log = oldBaseDir, oldDebug, oldLog
 	})
 
@@ -48,8 +48,8 @@ func TestConnectGoiV3ORM(t *testing.T) {
 	server.Settings.Debug = false
 	logger = goi.NewLogger(filepath.Join(root, "orm.log"))
 	goi.Log = logger
-	Config = &ConfigModel{Uri: "v3-compatibility.sqlite3"}
-	database = &goi.Database{Engine: "sqlite3", Connect: Connect}
+	config := &ConfigModel{Uri: "v3-compatibility.sqlite3"}
+	database = &goi.Database{Engine: "sqlite3", Connect: config.Connect}
 	engine := db.ConnectDatabase[*sqlite3.Engine]("orm-compatibility", database)
 	ctx := context.Background()
 	if err := engine.DB.PingContext(ctx); err != nil {

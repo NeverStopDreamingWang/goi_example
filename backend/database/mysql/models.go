@@ -4,15 +4,13 @@ import (
 	"context"
 	"time"
 
-	"goi_example/backend/utils/mysqldb"
-
 	"github.com/NeverStopDreamingWang/goi/v3"
 	"github.com/NeverStopDreamingWang/goi/v3/db"
 	"github.com/NeverStopDreamingWang/goi/v3/db/mysql"
 )
 
 func init() {
-	if mysqldb.Config == nil {
+	if _, configured := goi.Settings.Databases["mysql"]; !configured {
 		return
 	}
 	// MySQL 数据库

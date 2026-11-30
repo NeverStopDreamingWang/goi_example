@@ -10,9 +10,7 @@ import (
 	"time"
 
 	"goi_example/backend/utils/mongodb"
-	"goi_example/backend/utils/mysqldb"
 	"goi_example/backend/utils/redisdb"
-	"goi_example/backend/utils/sqlite3db"
 
 	"github.com/NeverStopDreamingWang/goi/v3"
 	"github.com/NeverStopDreamingWang/goi/v3/middleware/clickjacking"
@@ -147,20 +145,18 @@ BwIDAQAB
 	)
 
 	if Config.SQLite3Config != nil {
-		sqlite3db.Config = Config.SQLite3Config
 		// 数据库配置
 		Server.Settings.Databases["default"] = &goi.Database{
 			Engine:  "sqlite3",
-			Connect: sqlite3db.Connect,
+			Connect: Config.SQLite3Config.Connect,
 		}
 	}
 
 	if Config.MySQLConfig != nil {
-		mysqldb.Config = Config.MySQLConfig
 		// 数据库配置
 		Server.Settings.Databases["mysql"] = &goi.Database{
 			Engine:  "mysql",
-			Connect: mysqldb.Connect,
+			Connect: Config.MySQLConfig.Connect,
 		}
 	}
 

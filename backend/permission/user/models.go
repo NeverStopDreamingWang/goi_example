@@ -37,11 +37,6 @@ type UserModel struct {
 // 设置表配置
 func (userModel UserModel) ModelSet() *sqlite3.Settings {
 	modelSettings := &sqlite3.Settings{
-		MigrationsHandler: sqlite3.MigrationsHandler{ // 迁移时处理函数
-			BeforeHandler: nil,      // 迁移之前处理函数
-			AfterHandler:  initUser, // 迁移之后处理函数
-		},
-
 		TableName: "tb_user", // 设置表名
 		// 自定义配置
 		Settings: goi.Params{},
@@ -50,15 +45,12 @@ func (userModel UserModel) ModelSet() *sqlite3.Settings {
 	return modelSettings
 }
 
-// 初始化数据
-func initUser() error {
-	ctx := context.Background()
+// AfterMigrate 在新建用户表后初始化管理员，复用迁移上下文和引擎。
+func (UserModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	initUserList := [][]any{
 		{"admin", "admin", "admin@qq.com", UserStatusType(1), int64(1), int64(1)},
 	}
 
-	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	sqlite3DB.SetModel(UserModel{})
 	total, err := sqlite3DB.Count(ctx)
 	if err != nil {
 		return err
@@ -83,12 +75,12 @@ func initUser() error {
 			RoleId:   &RoleId,
 		}
 		// 参数验证
-		err = user.Validate(ctx)
+		err = user.validate(ctx, sqlite3DB)
 		if err != nil {
 			return err
 		}
 		// 添加
-		err = user.Create(ctx)
+		err = user.create(ctx, sqlite3DB)
 		if err != nil {
 			return err
 		}

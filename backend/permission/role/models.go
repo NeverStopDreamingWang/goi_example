@@ -28,11 +28,6 @@ type MenuModel struct {
 
 func (MenuModel) ModelSet() *sqlite3.Settings {
 	modelSettings := sqlite3.Settings{
-		MigrationsHandler: sqlite3.MigrationsHandler{ // 迁移时处理函数
-			BeforeHandler: nil,      // 迁移之前处理函数
-			AfterHandler:  initMenu, // 迁移之后处理函数
-		},
-
 		TableName: "tb_menu", // 设置表名
 
 		// 自定义配置
@@ -41,16 +36,13 @@ func (MenuModel) ModelSet() *sqlite3.Settings {
 	return &modelSettings
 }
 
-// 初始化菜单
-func initMenu() error {
-	ctx := context.Background()
+// AfterMigrate 在新建菜单表后初始化数据，复用迁移上下文和引擎。
+func (MenuModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	initMenuList := [][]any{
 		{int64(1), nil, "首页", "home", "/home"},
 		{int64(2), int64(1), "仪表盘", "", "dashboard"},
 	}
 
-	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	sqlite3DB.SetModel(MenuModel{})
 	total, err := sqlite3DB.Count(ctx)
 	if err != nil {
 		return err
@@ -67,7 +59,6 @@ func initMenu() error {
 			Path = item[4].(string)
 		)
 
-		sqlite3DB.SetModel(MenuModel{})
 		total, err = sqlite3DB.Where("`id` = ?", Id).Count(ctx)
 		if err != nil {
 			return err
@@ -86,7 +77,6 @@ func initMenu() error {
 			ParentId := item[1].(int64)
 			menu.ParentId = &ParentId
 		}
-		sqlite3DB.SetModel(MenuModel{})
 		_, err = sqlite3DB.Insert(ctx, &menu, true)
 		if err != nil {
 			return err
@@ -106,11 +96,6 @@ type RoleModel struct {
 
 func (RoleModel) ModelSet() *sqlite3.Settings {
 	modelSettings := sqlite3.Settings{
-		MigrationsHandler: sqlite3.MigrationsHandler{ // 迁移时处理函数
-			BeforeHandler: nil,      // 迁移之前处理函数
-			AfterHandler:  initRole, // 迁移之后处理函数
-		},
-
 		TableName: "tb_role", // 设置表名
 
 		// 自定义配置
@@ -119,17 +104,14 @@ func (RoleModel) ModelSet() *sqlite3.Settings {
 	return &modelSettings
 }
 
-// 初始化角色
-func initRole() error {
-	ctx := context.Background()
+// AfterMigrate 在新建角色表后初始化角色及菜单关联，复用迁移上下文和引擎。
+func (RoleModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	initRoleList := [][]any{
 		{int64(1), "超级管理员"},
 	}
-	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-
 	var menuList []*MenuModel
-	sqlite3DB.SetModel(MenuModel{})
-	err := sqlite3DB.Select(ctx, &menuList)
+	menuDB := *sqlite3DB
+	err := menuDB.SetModel(MenuModel{}).Select(ctx, &menuList)
 	if err != nil {
 		return err
 	}
@@ -150,11 +132,11 @@ func initRole() error {
 		for _, menu := range menuList {
 			role.MenuList = append(role.MenuList, menu.Id)
 		}
-		err := role.Validate(ctx)
+		err := role.validate(ctx, sqlite3DB)
 		if err != nil {
 			return err
 		}
-		err = role.Create(ctx)
+		err = role.create(ctx, sqlite3DB)
 		if err != nil {
 			return err
 		}
@@ -170,11 +152,6 @@ type RoleMenuModel struct {
 
 func (RoleMenuModel) ModelSet() *sqlite3.Settings {
 	modelSettings := sqlite3.Settings{
-		MigrationsHandler: sqlite3.MigrationsHandler{ // 迁移时处理函数
-			BeforeHandler: nil, // 迁移之前处理函数
-			AfterHandler:  nil, // 迁移之后处理函数
-		},
-
 		TableName: "tb_role_menu", // 设置表名
 
 		// 自定义配置

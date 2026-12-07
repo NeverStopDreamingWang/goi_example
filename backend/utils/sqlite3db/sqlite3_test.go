@@ -12,13 +12,29 @@ import (
 )
 
 type ormCompatibilityModel struct {
-	ID   *int64  `field_name:"id" field_type:"INTEGER PRIMARY KEY AUTOINCREMENT"`
-	Name *string `field_name:"name" field_type:"TEXT NOT NULL"`
-	Note *string `field_name:"note" field_type:"TEXT"`
+	ID     *int64  `field_name:"id" field_type:"INTEGER PRIMARY KEY AUTOINCREMENT"`
+	Name   *string `field_name:"name" field_type:"TEXT NOT NULL"`
+	Note   *string `field_name:"note" field_type:"TEXT"`
+	before func(context.Context, *sqlite3.Engine) error
+	after  func(context.Context, *sqlite3.Engine) error
 }
 
 func (ormCompatibilityModel) ModelSet() *sqlite3.Settings {
 	return &sqlite3.Settings{TableName: "orm_compatibility"}
+}
+
+func (model ormCompatibilityModel) BeforeMigrate(ctx context.Context, engine *sqlite3.Engine) error {
+	if model.before != nil {
+		return model.before(ctx, engine)
+	}
+	return nil
+}
+
+func (model ormCompatibilityModel) AfterMigrate(ctx context.Context, engine *sqlite3.Engine) error {
+	if model.after != nil {
+		return model.after(ctx, engine)
+	}
+	return nil
 }
 
 // TestConnectGoiV3ORM 只使用临时 SQLite 文件，不加载项目配置或应用初始化逻辑。
@@ -58,7 +74,44 @@ func TestConnectGoiV3ORM(t *testing.T) {
 	if engine.DB != SQLite3DB || engine.DB != database.DB() {
 		t.Fatal("ORM did not reuse the connection created by Connect")
 	}
-	engine.Migrate(ctx, ormCompatibilityModel{})
+	var one int
+	if err := engine.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+		t.Fatal(err)
+	}
+	originalSQL := engine.GetSQL()
+	var migrationEngine *sqlite3.Engine
+	beforeCalls, afterCalls := 0, 0
+	migrationModel := ormCompatibilityModel{
+		before: func(gotCtx context.Context, current *sqlite3.Engine) error {
+			if gotCtx != ctx || current == engine || current.DB != engine.DB {
+				return errors.New("before hook did not receive the migration context and local engine")
+			}
+			beforeCalls++
+			migrationEngine = current
+			return nil
+		},
+		after: func(gotCtx context.Context, current *sqlite3.Engine) error {
+			if gotCtx != ctx || current != migrationEngine || beforeCalls != 1 {
+				return errors.New("after hook did not share the migration engine or run after before")
+			}
+			afterCalls++
+			name := "migration-seed"
+			_, err := current.Fields("Name").Insert(gotCtx, ormCompatibilityModel{Name: &name}, true)
+			return err
+		},
+	}
+	engine.Migrate(ctx, migrationModel)
+	engine.Migrate(ctx, migrationModel)
+	if beforeCalls != 1 || afterCalls != 1 || engine.GetSQL() != originalSQL {
+		t.Fatalf("migration changed caller SQL or repeated hooks: before=%d, after=%d, SQL=%q", beforeCalls, afterCalls, engine.GetSQL())
+	}
+	seedResult, err := engine.SetModel(ormCompatibilityModel{}).Where("name = ?", "migration-seed").Delete(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if affected, err := seedResult.RowsAffected(); err != nil || affected != 1 {
+		t.Fatalf("migration hook did not seed the new table: affected=%d, err=%v", affected, err)
+	}
 
 	name, note := "before", "keep"
 	result, err := engine.SetModel(ormCompatibilityModel{}).Insert(ctx, ormCompatibilityModel{Name: &name, Note: &note}, true)
@@ -162,7 +215,7 @@ func TestConnectGoiV3ORM(t *testing.T) {
 		t.Fatalf("canceled update error=%v", err)
 	}
 
-	// v3.0.3 的基础 SQL 入口也应展开集合，并将展开后的参数交给真实 SQLite 驱动。
+	// 基础 SQL 入口也应展开集合，并将展开后的参数交给真实 SQLite 驱动。
 	var matched int64
 	err = engine.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM orm_compatibility WHERE id IN ? AND id NOT IN ? AND name = ?",

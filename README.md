@@ -2,7 +2,7 @@
 
 一个用于存放 Goi 示例和教程的资源库。
 
-当前示例依赖 **Goi v3.0.3**（`github.com/NeverStopDreamingWang/goi/v3`）。下面的导入和 ORM 调用均按 v3 接口编写；MongoDB 驱动仍使用其自身的 `go.mongodb.org/mongo-driver/v2`，不要一起替换。
+当前示例依赖 **Goi v3.0.6**（`github.com/NeverStopDreamingWang/goi/v3`）。下面的导入和 ORM 调用均按 v3 接口编写；MongoDB 驱动仍使用其自身的 `go.mongodb.org/mongo-driver/v2`，不要一起替换。
 
 ## 项目结构
 
@@ -90,7 +90,7 @@ import "github.com/NeverStopDreamingWang/goi/v3"
 或者，使用 `go get`：
 
 ```bash
-go get github.com/NeverStopDreamingWang/goi/v3@v3.0.3
+go get github.com/NeverStopDreamingWang/goi/v3@v3.0.6
 ```
 
 ### 独立最小示例
@@ -510,7 +510,7 @@ func TestPhone(request *goi.Request) any {
 
 ## 内置 Validator 参数验证器
 
-Goi v3.0.3 的 `goi.Validator` 只需实现 `Parse(value any) (any, goi.ValidationError)`，一次完成验证和转换：成功返回可写入目标字段的 Go 值，失败返回 `nil` 和验证错误。旧自定义验证器需将 `Validate`、`ToGo` 的逻辑合并到 `Parse`；上面的路由转换器 `Converter.ToGo` 不受影响。
+Goi v3.0.6 的 `goi.Validator` 只需实现 `Parse(value any) (any, goi.ValidationError)`，一次完成验证和转换：成功返回可写入目标字段的 Go 值，失败返回 `nil` 和验证错误。旧自定义验证器需将 `Validate`、`ToGo` 的逻辑合并到 `Parse`；上面的路由转换器 `Converter.ToGo` 不受影响。
 
 当前内置规则：
 
@@ -521,7 +521,7 @@ Goi v3.0.3 的 `goi.Validator` 只需实现 `Parse(value any) (any, goi.Validati
 
 `ParseParams` 根据字段标签选择验证器，再通过 `SetValue` 写入字段；`Params.Get` 不调用注册的验证器。原生 nil 仍按 `required`、`allow_null` 标签处理，允许 nil 时跳过赋值。
 
-完整规则及自定义方式见 [参数验证与类型转换指南](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.3/docs/validation.md)（[English](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.3/docs/validation.en.md)）。下面的示例分别返回 string、`bson.ObjectID` 和自定义 `Email`：
+完整规则及自定义方式见 [参数验证与类型转换指南](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.6/docs/validation.md)（[English](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.6/docs/validation.en.md)）。下面的示例分别返回 string、`bson.ObjectID` 和自定义 `Email`：
 
 ```go
 package goi_test
@@ -632,9 +632,13 @@ func TestRegisterValidator(t *testing.T) {
 
 本仓库演示 MySQL 和 SQLite3，下面以 SQLite3 为例。Goi 还提供其它数据库方言，具体接口与扩展方式见 Goi 仓库的 `db/README.md`。
 
-v3.0.3 的原生方言默认解析器支持在 `ExecuteContext`、`QueryContext`、`QueryRowContext` 及其无 Context 方法中使用 `IN ?`、`NOT IN ?`，集合参数传切片、数组或其非 nil 指针；字节切片不展开，空集合生成 `()`。`IN (?)` 不自动展开，须手动提供括号内的占位符与参数。自定义 `PlaceholderParser.Parse` 现需返回 `(string, []any)`，分别作为最终执行的 SQL 和参数；本示例使用内置解析器，无需自定义实现。
+v3.0.6 的原生方言默认解析器支持在 `ExecuteContext`、`QueryContext`、`QueryRowContext` 及其无 Context 方法中使用 `IN ?`、`NOT IN ?`，集合参数传切片、数组或其非 nil 指针，包括 `[]byte`、`[]uint8` 及命名枚举切片；空集合生成 `()`。`IN (?)` 不自动展开，须手动提供括号内的占位符与参数。自定义 `PlaceholderParser.Parse` 需返回 `(string, []any)`，分别作为最终执行的 SQL 和参数；本示例使用内置解析器，无需自定义实现。
 
 v3 的迁移、CRUD、统计、分页和事务方法直接接收 `context.Context`；HTTP 业务应传入 `request.Object.Context()`，下面的独立示例使用 `context.Background()`。`Insert`、`Update` 还需显式传入 `skipNil`：`true` 跳过 nil，`false` 将选中的 nil 写为 SQL NULL；普通零值不会被跳过，用 `Fields` 控制写入范围。`Update`、`Delete` 无 WHERE 时会操作整张表，务必检查条件。
+
+v3.0.6 的迁移钩子改为模型可选接口：`BeforeMigrator` 对应 `BeforeMigrate(ctx context.Context, engine *sqlite3.Engine) error`，`AfterMigrator` 对应 `AfterMigrate(ctx context.Context, engine *sqlite3.Engine) error`；MySQL 使用对应的 `*mysql.Engine`。两个接口可独立实现，`Settings` 中不再配置 `MigrationsHandler`、`BeforeHandler` 或 `AfterHandler`。钩子仅在新建表时按“前置钩子 → 建表 → 后置钩子”执行，前置钩子或建表失败时不会继续，表已存在时全部跳过。
+
+钩子直接使用传入的上下文和引擎，复用迁移连接与当前事务，不必重新调用 `db.Connect`。`Migrate` 不自动开启事务；它使用局部 Engine 副本，不会改变原实例的模型选择、查询状态和最后执行 SQL，迁移后操作原实例应显式调用 `SetModel`。钩子需要切换其它模型时，可先复制引擎再调用 `SetModel`，避免改变本轮迁移实例；使用指针接收者实现钩子时，迁移需传入模型指针。详见 [迁移与可选钩子](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.6/db/README.md#迁移与可选钩子)。
 
 `Select` 必须传入切片指针，`First` 使用结构体指针或已初始化的直接 map；map 的键是 Go 字段名，不是数据库列名。以下示例共享测试表，输出仅作示意，取决于数据和执行顺序；初始化中的 `DROP TABLE` 会删除测试表，请勿在业务数据库中运行。
 
@@ -722,11 +726,6 @@ func (userModel UserModel) ModelSet() *sqlite3.Settings {
 	}
 
 	modelSettings := &sqlite3.Settings{
-		MigrationsHandler: sqlite3.MigrationsHandler{
-			BeforeHandler: nil,      // 迁移之前处理函数
-			AfterHandler:  InitUser, // 迁移之后处理函数
-		},
-
 		Schema:    "main",    // SQLite 命名空间；附加数据库需预先 ATTACH
 		TableName: "user_tb", // 设置表名
 
@@ -739,11 +738,8 @@ func (userModel UserModel) ModelSet() *sqlite3.Settings {
 	return modelSettings
 }
 
-// 初始化用户
-func InitUser() error {
-	ctx := context.Background()
-	sqliteDB := db.Connect[*sqlite3.Engine]("default")
-
+// AfterMigrate 在新建表后初始化用户，复用迁移上下文和引擎。
+func (UserModel) AfterMigrate(ctx context.Context, sqliteDB *sqlite3.Engine) error {
 	var (
 		id              int64 = 1
 		username              = "超级管理员"
@@ -759,7 +755,6 @@ func InitUser() error {
 		CreateTime: &create_Datetime,
 		UpdateTime: nil,
 	}
-	sqliteDB.SetModel(UserModel{})
 	_, err = sqliteDB.Insert(ctx, &user, false)
 	if err != nil {
 		return err

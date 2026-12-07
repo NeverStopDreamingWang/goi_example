@@ -110,8 +110,7 @@ func (RoleModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) er
 		{int64(1), "超级管理员"},
 	}
 	var menuList []*MenuModel
-	menuDB := *sqlite3DB
-	err := menuDB.SetModel(MenuModel{}).Select(ctx, &menuList)
+	err := sqlite3DB.SetModel(MenuModel{}).Select(ctx, &menuList)
 	if err != nil {
 		return err
 	}

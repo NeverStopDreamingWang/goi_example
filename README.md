@@ -638,7 +638,9 @@ v3 的迁移、CRUD、统计、分页和事务方法直接接收 `context.Contex
 
 v3.0.6 的迁移钩子改为模型可选接口：`BeforeMigrator` 对应 `BeforeMigrate(ctx context.Context, engine *sqlite3.Engine) error`，`AfterMigrator` 对应 `AfterMigrate(ctx context.Context, engine *sqlite3.Engine) error`；MySQL 使用对应的 `*mysql.Engine`。两个接口可独立实现，`Settings` 中不再配置 `MigrationsHandler`、`BeforeHandler` 或 `AfterHandler`。钩子仅在新建表时按“前置钩子 → 建表 → 后置钩子”执行，前置钩子或建表失败时不会继续，表已存在时全部跳过。
 
-钩子直接使用传入的上下文和引擎，复用迁移连接与当前事务，不必重新调用 `db.Connect`。`Migrate` 不自动开启事务；它使用局部 Engine 副本，不会改变原实例的模型选择、查询状态和最后执行 SQL，迁移后操作原实例应显式调用 `SetModel`。钩子需要切换其它模型时，可先复制引擎再调用 `SetModel`，避免改变本轮迁移实例；使用指针接收者实现钩子时，迁移需传入模型指针。详见 [迁移与可选钩子](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.6/db/README.md#迁移与可选钩子)。
+钩子可直接使用传入的上下文和引擎，复用迁移连接与当前事务。`Migrate` 不自动开启事务；它使用局部 Engine 副本，不会改变原实例的模型选择、查询状态和最后执行 SQL，迁移后操作原实例应显式调用 `SetModel`。钩子需要切换其它模型时，可先复制引擎再调用 `SetModel`，避免改变本轮迁移实例；使用指针接收者实现钩子时，迁移需传入模型指针。详见 [迁移与可选钩子](https://github.com/NeverStopDreamingWang/goi/blob/v3.0.6/db/README.md#迁移与可选钩子)。
+
+本示例在启动时执行非事务迁移，用户和角色初始化继续调用原有 `Validate(ctx)`、`Create(ctx)`；这两个方法按固定数据库名称获取操作对象，不继承迁移引擎的事务。
 
 `Select` 必须传入切片指针，`First` 使用结构体指针或已初始化的直接 map；map 的键是 Go 字段名，不是数据库列名。以下示例共享测试表，输出仅作示意，取决于数据和执行顺序；初始化中的 `DROP TABLE` 会删除测试表，请勿在业务数据库中运行。
 

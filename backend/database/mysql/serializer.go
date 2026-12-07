@@ -15,11 +15,6 @@ import (
 
 func (self UserModel) Validate(ctx context.Context) error {
 	mysqlDB := db.Connect[*mysql.Engine]("mysql")
-	return self.validate(ctx, mysqlDB)
-}
-
-// validate 使用指定引擎验证用户，供业务入口和迁移钩子复用。
-func (self UserModel) validate(ctx context.Context, mysqlDB *mysql.Engine) error {
 	mysqlDB.SetModel(self)
 
 	if self.Id != nil {
@@ -53,12 +48,6 @@ func (self UserModel) validate(ctx context.Context, mysqlDB *mysql.Engine) error
 }
 
 func (self *UserModel) Create(ctx context.Context) error {
-	mysqlDB := db.Connect[*mysql.Engine]("mysql")
-	return self.create(ctx, mysqlDB)
-}
-
-// create 保留密码加密和字段校验，并使用指定引擎写入用户。
-func (self *UserModel) create(ctx context.Context, mysqlDB *mysql.Engine) error {
 	if self.CreateTime == nil {
 		CreateTime := goi.GetTime()
 		self.CreateTime = &CreateTime
@@ -76,6 +65,7 @@ func (self *UserModel) create(ctx context.Context, mysqlDB *mysql.Engine) error 
 		return err
 	}
 
+	mysqlDB := db.Connect[*mysql.Engine]("mysql")
 	mysqlDB.SetModel(self)
 	result, err := mysqlDB.Insert(ctx, self, true)
 	if err != nil {

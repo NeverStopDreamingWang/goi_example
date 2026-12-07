@@ -104,7 +104,7 @@ func (RoleModel) ModelSet() *sqlite3.Settings {
 	return &modelSettings
 }
 
-// AfterMigrate 在新建角色表后初始化角色及菜单关联，复用迁移上下文和引擎。
+// AfterMigrate 在新建角色表后通过原有验证和创建方法初始化角色及菜单关联。
 func (RoleModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	initRoleList := [][]any{
 		{int64(1), "超级管理员"},
@@ -132,11 +132,11 @@ func (RoleModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) er
 		for _, menu := range menuList {
 			role.MenuList = append(role.MenuList, menu.Id)
 		}
-		err := role.validate(ctx, sqlite3DB)
+		err := role.Validate(ctx)
 		if err != nil {
 			return err
 		}
-		err = role.create(ctx, sqlite3DB)
+		err = role.Create(ctx)
 		if err != nil {
 			return err
 		}

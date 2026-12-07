@@ -14,11 +14,6 @@ import (
 
 func (self RoleModel) Validate(ctx context.Context) error {
 	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	return self.validate(ctx, sqlite3DB)
-}
-
-// validate 使用指定引擎验证角色，供业务入口和迁移钩子复用。
-func (self RoleModel) validate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	sqlite3DB.SetModel(self)
 
 	if self.Id != nil {
@@ -38,12 +33,6 @@ func (self RoleModel) validate(ctx context.Context, sqlite3DB *sqlite3.Engine) e
 }
 
 func (self *RoleModel) Create(ctx context.Context) error {
-	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	return self.create(ctx, sqlite3DB)
-}
-
-// create 使用指定引擎创建角色及菜单关联，复用已有事务。
-func (self *RoleModel) create(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	if self.CreateTime == nil {
 		CreateTime := goi.GetTime()
 		self.CreateTime = &CreateTime
@@ -54,6 +43,7 @@ func (self *RoleModel) create(ctx context.Context, sqlite3DB *sqlite3.Engine) er
 		return err
 	}
 
+	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
 	err = sqlite3DB.WithTransaction(ctx, func(engine *sqlite3.Engine, args ...any) error {
 		engine.SetModel(self)
 		result, err := engine.Insert(ctx, self, true)

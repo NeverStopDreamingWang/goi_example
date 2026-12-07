@@ -45,7 +45,7 @@ func (userModel UserModel) ModelSet() *sqlite3.Settings {
 	return modelSettings
 }
 
-// AfterMigrate 在新建用户表后初始化管理员，复用迁移上下文和引擎。
+// AfterMigrate 在新建用户表后通过原有验证和创建方法初始化管理员。
 func (UserModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	initUserList := [][]any{
 		{"admin", "admin", "admin@qq.com", UserStatusType(1), int64(1), int64(1)},
@@ -75,12 +75,12 @@ func (UserModel) AfterMigrate(ctx context.Context, sqlite3DB *sqlite3.Engine) er
 			RoleId:   &RoleId,
 		}
 		// 参数验证
-		err = user.validate(ctx, sqlite3DB)
+		err = user.Validate(ctx)
 		if err != nil {
 			return err
 		}
 		// 添加
-		err = user.create(ctx, sqlite3DB)
+		err = user.Create(ctx)
 		if err != nil {
 			return err
 		}

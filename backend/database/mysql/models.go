@@ -70,7 +70,7 @@ func (userModel UserModel) ModelSet() *mysql.Settings {
 	return modelSettings
 }
 
-// AfterMigrate 在新建用户表后初始化管理员，复用迁移上下文和引擎。
+// AfterMigrate 在新建用户表后通过原有验证和创建方法初始化管理员。
 func (UserModel) AfterMigrate(ctx context.Context, mysqlDB *mysql.Engine) error {
 	initUserList := [][]any{
 		{"admin", "admin", "admin@qq.com", UserStatusType(1)},
@@ -101,12 +101,12 @@ func (UserModel) AfterMigrate(ctx context.Context, mysqlDB *mysql.Engine) error 
 			Status:   &Status,
 		}
 		// 参数验证
-		err = user.validate(ctx, mysqlDB)
+		err = user.Validate(ctx)
 		if err != nil {
 			return err
 		}
 		// 添加
-		err = user.create(ctx, mysqlDB)
+		err = user.Create(ctx)
 		if err != nil {
 			return err
 		}

@@ -15,11 +15,6 @@ import (
 
 func (self UserModel) Validate(ctx context.Context) error {
 	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	return self.validate(ctx, sqlite3DB)
-}
-
-// validate 使用指定引擎验证用户，供业务入口和迁移钩子复用。
-func (self UserModel) validate(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	sqlite3DB.SetModel(self)
 
 	if self.Id != nil {
@@ -64,12 +59,6 @@ func (self UserModel) validate(ctx context.Context, sqlite3DB *sqlite3.Engine) e
 }
 
 func (self *UserModel) Create(ctx context.Context) error {
-	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
-	return self.create(ctx, sqlite3DB)
-}
-
-// create 保留密码加密和字段校验，并使用指定引擎写入用户。
-func (self *UserModel) create(ctx context.Context, sqlite3DB *sqlite3.Engine) error {
 	if self.CreateTime == nil {
 		CreateTime := goi.GetTime()
 		self.CreateTime = &CreateTime
@@ -87,6 +76,7 @@ func (self *UserModel) create(ctx context.Context, sqlite3DB *sqlite3.Engine) er
 		return err
 	}
 
+	sqlite3DB := db.Connect[*sqlite3.Engine]("default")
 	sqlite3DB.SetModel(self)
 	result, err := sqlite3DB.Insert(ctx, self, true)
 	if err != nil {
